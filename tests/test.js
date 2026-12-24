@@ -1,0 +1,31 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const m=html.match(/\/\*ENGINE_START\*\/([\s\S]*?)\/\*ENGINE_END\*\//);
+assert(m,'engine block found');eval(m[1].replace(/^const ([A-Z_]+)=/gm,'var $1='));
+assert(!/https?:\/\/(cdn|unpkg|jsdelivr)/i.test(html),'no CDN');
+assert(!/<script[^>]+src=/i.test(html),'no external scripts');
+assert(/localStorage/.test(html),'uses localStorage');
+assert(/aria-live/.test(html)&&/<label/.test(html),'a11y basics');
+let n=0;const t=(name,fn)=>{fn();n++;console.log('ok -',name);};
+
+const N=SAMPLE_WORKFLOWS.research.nodes;
+t('sample validates',()=>assert.strictEqual(validateGraph(N).valid,true));
+t('cycle detected',()=>{const c=[{id:'a',duration:1,dependsOn:['b']},{id:'b',duration:1,dependsOn:['a']}];
+  assert.strictEqual(validateGraph(c).valid,false);assert(findCycle(c));});
+t('unknown dep + dup + self dep',()=>{const v=validateGraph([{id:'a',duration:1,dependsOn:['x']},{id:'a',duration:1,dependsOn:[]},{id:'b',duration:1,dependsOn:['b']}]);
+  assert(v.errors.length>=3);});
+t('levels put parallel searches together',()=>{const {levels}=topoLevels(N);
+  const lv=levels.find(l=>l.includes('search-web'));assert(lv.includes('search-docs'));});
+t('critical path & makespan',()=>{const a=analyzeWorkflow(N);
+  assert.strictEqual(a.makespan,8+14+20+16+120+3);assert(a.criticalPath.includes('search-web'));
+  assert(!a.criticalPath.includes('search-docs'));assert.strictEqual(a.slack['search-docs'],5);});
+t('cost/tokens/success',()=>{const a=analyzeWorkflow(N);assert(a.totalTokens>0);assert(a.successProb>0.9&&a.successProb<=1);});
+t('simulation reproducible + sane',()=>{const s1=simulateWorkflow(N,{runs:500,seed:7}),s2=simulateWorkflow(N,{runs:500,seed:7});
+  assert.strictEqual(s1.p50,s2.p50);assert(s1.p95>=s1.p50);assert(s1.successRate>0.8);});
+t('certain failure never succeeds',()=>{const s=simulateWorkflow([{id:'a',duration:1,cost:0,retries:0,failureRate:1,dependsOn:[]}],{runs:50,seed:1});
+  assert.strictEqual(s.successRate,0);});
+t('retries rescue failures',()=>{const s=simulateWorkflow([{id:'a',duration:1,cost:0,retries:5,failureRate:0.5,dependsOn:[]}],{runs:500,seed:3});
+  assert(s.successRate>0.9);});
+t('invalid graph simulation refused',()=>assert.strictEqual(simulateWorkflow([{id:'a',duration:1,dependsOn:['a']}],{}).valid,false));
+
+console.log(`\n${n} tests passed for agent-workflow-steroid`);

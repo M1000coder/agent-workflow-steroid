@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Workflow Steroid — local-first agent tool</title><meta name="description" content="Design agent workflows as a DAG, see the critical path and parallel schedule, then Monte-Carlo simulate failures, retries, cost and finish times — before you build anything.">
+<style>:root{--acc:#6d28d9;--acc2:#2563eb;--bg:#f4f6fb;--card:#fff;--ink:#14213d;--mut:#5b6b82;--line:#d9e1ee;--field:#fff;--soft:#eaf0fa}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+a{color:var(--acc)}:focus-visible{outline:3px solid var(--acc2);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px;z-index:9}
+header{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:28px 20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}header h1{margin:0 0 6px;font-size:clamp(1.6rem,4vw,2.6rem)}header p{margin:0;opacity:.95;max-width:760px}
+main{padding:20px 0 48px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 20px rgba(0,0,0,.06);margin-bottom:16px}
+.card h2{margin-top:0;font-size:1.15rem}.card h3{margin-bottom:6px}
+label{display:block;font-weight:600;margin:10px 0 4px}input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem}
+button{background:var(--acc);color:#fff;border:0;padding:10px 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}
+button.secondary{background:transparent;color:var(--acc);border:2px solid var(--acc)}button.danger{background:#b91c1c}button:hover{filter:brightness(1.1)}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1;min-width:140px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:var(--soft);border-radius:12px;padding:12px}.stat b{display:block;font-size:1.35rem}.stat span{font-size:.82rem;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.tbl{overflow-x:auto}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--soft);font-size:.78rem;font-weight:700}
+.err{color:#b91c1c}.warn{color:#b45309}.ok{color:#15803d}.mut{color:var(--mut)}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:12px;overflow:auto;max-height:420px;font-size:.85rem}
+.bar{height:12px;background:var(--soft);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+ul.tight{margin:6px 0;padding-left:20px}footer{padding:24px;text-align:center;color:var(--mut)}
+@media(max-width:640px){button{width:100%;margin-right:0}.card{padding:14px}}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e8eef7;--mut:#a7b4c6;--line:#2a3850;--field:#0f172a;--soft:#1b2942}}
+</style></head>
+<body><a class="skip" href="#main">Skip to main content</a>
+<header><div class="wrap"><h1>Agent Workflow Steroid</h1><p>Design agent workflows as a DAG, see the critical path and parallel schedule, then Monte-Carlo simulate failures, retries, cost and finish times — before you build anything.</p><p><span class="badge">100% local</span> <span class="badge">No account</span> <span class="badge">No network calls</span></p></div></header>
+<main id="main" class="wrap">
+<section class="card"><h2>1 · Build your agent workflow</h2>
+<p class="mut">Add steps (agents, tools, humans, decisions), say what each depends on, and see the real schedule: what runs in parallel, what is on the critical path, and what it costs. Start from a sample or your own steps.</p>
+<div class="row"><div><label for="sample">Sample workflow</label><select id="sample"><option value="research">Research agent</option><option value="support">Support triage</option><option value="blank">Blank (one step)</option></select></div>
+<div><label for="wfName">Workflow name</label><input id="wfName" value="My agent workflow"></div></div>
+<button id="loadSample">Load sample</button><button class="secondary" id="exportBtn">Export JSON</button>
+<button class="secondary" id="copyBtn">Copy summary</button>
+<label for="importFile">Import workflow JSON</label><input type="file" id="importFile" accept=".json,application/json">
+</section>
+<section class="card"><h2>2 · Steps</h2><div class="tbl"><table aria-label="Workflow steps"><thead><tr><th>Id</th><th>Name</th><th>Type</th><th>Sec</th><th>Cost $</th><th>Tokens</th><th>Retries</th><th>Fail %</th><th>Depends on (ids, comma)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<button id="addBtn">+ Add step</button><p id="validMsg" role="status"></p></section>
+<section class="card"><h2>3 · Schedule analysis</h2><div class="stats" id="stats"></div>
+<h3>Critical path</h3><p id="crit"></p><h3>Diagram (columns = parallel levels)</h3><div id="diagram" role="img" aria-label="Workflow diagram by parallel level"></div>
+<h3>Slack per step</h3><div class="tbl"><table aria-label="Slack"><thead><tr><th>Step</th><th>Earliest start</th><th>Earliest finish</th><th>Slack (s)</th><th>On critical path?</th></tr></thead><tbody id="slackRows"></tbody></table></div></section>
+<section class="card"><h2>4 · Monte-Carlo simulation</h2>
+<p class="mut">Runs your workflow many times with random duration jitter (0.7×–1.5×) and random failures with retries, so you see realistic finish times — not just the optimistic plan.</p>
+<div class="row"><div><label for="runs">Runs</label><input id="runs" type="number" value="1000" min="10" max="20000"></div>
+<div><label for="seed">Seed (reproducible)</label><input id="seed" type="number" value="42"></div></div>
+<button id="simBtn">Run simulation</button><div class="stats" id="simStats"></div><p id="simNote" class="mut"></p></section>
+
+<section class="card" aria-label="About and limits"><h2>Honest limits</h2><p class="mut" id="limits"></p>
+<p class="mut">Everything runs in your browser. Your data is stored only in this browser's localStorage and leaves the device only if you export or copy it yourself.</p></section>
+</main><footer>Agent Workflow Steroid · Free &amp; open source · Works offline after first load — just open this file.</footer>
+<div id="live" aria-live="polite" class="mut" style="text-align:center"></div>
+<script>
+/*ENGINE_START*/
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function validateGraph(nodes){
+  const errors=[],warnings=[],ids=new Set();
+  if(!Array.isArray(nodes)||!nodes.length)errors.push('Workflow has no steps.');
+  (nodes||[]).forEach(n=>{
+    if(!n.id)errors.push('A step is missing an id.');
+    else if(ids.has(n.id))errors.push('Duplicate step id: '+n.id); else ids.add(n.id);
+    if(!(n.duration>=0))errors.push((n.id||'?')+': duration must be a number ≥ 0.');
+    if(n.failureRate!=null&&(n.failureRate<0||n.failureRate>1))errors.push(n.id+': failure rate must be between 0 and 1.');
+    if((n.dependsOn||[]).includes(n.id))errors.push(n.id+' depends on itself.');
+  });
+  (nodes||[]).forEach(n=>(n.dependsOn||[]).forEach(d=>{if(!ids.has(d))errors.push(n.id+' depends on unknown step "'+d+'".');}));
+  const cycle=findCycle(nodes||[]);
+  if(cycle)errors.push('Cycle detected: '+cycle.join(' → '));
+  const depended=new Set();(nodes||[]).forEach(n=>(n.dependsOn||[]).forEach(d=>depended.add(d)));
+  (nodes||[]).forEach(n=>{if(nodes.length>1&&!(n.dependsOn||[]).length&&!depended.has(n.id))warnings.push(n.id+' is disconnected from the rest of the workflow.');});
+  return {valid:errors.length===0,errors,warnings};
+}
+function findCycle(nodes){
+  const map=new Map(nodes.map(n=>[n.id,n])),state={},stack=[];
+  function dfs(id){state[id]=1;stack.push(id);
+    for(const d of (map.get(id).dependsOn||[])){if(!map.has(d))continue;
+      if(state[d]===1)return stack.slice(stack.indexOf(d)).concat(d);
+      if(!state[d]){const r=dfs(d);if(r)return r;}}
+    stack.pop();state[id]=2;return null;}
+  for(const n of nodes)if(!state[n.id]){const r=dfs(n.id);if(r)return r;}
+  return null;
+}
+function topoLevels(nodes){
+  const map=new Map(nodes.map(n=>[n.id,n])),level={};
+  function lv(id,seen){if(level[id]!=null)return level[id];if(seen.has(id))return 0;seen.add(id);
+    const deps=(map.get(id).dependsOn||[]).filter(d=>map.has(d));
+    level[id]=deps.length?1+Math.max(...deps.map(d=>lv(d,seen))):0;return level[id];}
+  nodes.forEach(n=>lv(n.id,new Set()));
+  const max=Math.max(0,...Object.values(level)),levels=[];
+  for(let i=0;i<=max;i++)levels.push(nodes.filter(n=>level[n.id]===i).map(n=>n.id));
+  return {levels,level};
+}
+function analyzeWorkflow(nodes){
+  const v=validateGraph(nodes);
+  const totalCost=nodes.reduce((s,n)=>s+(+n.cost||0),0);
+  const totalTokens=nodes.reduce((s,n)=>s+(+n.tokens||0),0);
+  const sequential=nodes.reduce((s,n)=>s+(+n.duration||0)*(1+(+n.retries||0)*(+n.failureRate||0)),0);
+  if(!v.valid)return {valid:false,errors:v.errors,warnings:v.warnings,totalCost,totalTokens,sequential,makespan:0,criticalPath:[],slack:{},levels:[],parallelism:0};
+  const map=new Map(nodes.map(n=>[n.id,n])),{levels,level}=topoLevels(nodes);
+  const est={},eft={},pred={};
+  levels.flat().forEach(id=>{const n=map.get(id),deps=n.dependsOn||[];
+    est[id]=deps.length?Math.max(...deps.map(d=>eft[d])):0;
+    pred[id]=deps.length?deps.reduce((a,d)=>eft[d]>eft[a]?d:a,deps[0]):null;
+    eft[id]=est[id]+(+n.duration||0);});
+  const makespan=Math.max(0,...Object.values(eft));
+  const end=nodes.reduce((a,n)=>eft[n.id]>eft[a.id]?n:a,nodes[0]).id;
+  const crit=[];let cur=end;while(cur){crit.unshift(cur);cur=pred[cur];}
+  const lft={},lst={};
+  [...levels.flat()].reverse().forEach(id=>{const succ=nodes.filter(n=>(n.dependsOn||[]).includes(id));
+    lft[id]=succ.length?Math.min(...succ.map(s=>lst[s.id])):makespan;lst[id]=lft[id]-(+map.get(id).duration||0);});
+  const slack={};nodes.forEach(n=>slack[n.id]=Math.round((lst[n.id]-est[n.id])*100)/100);
+  const successProb=nodes.reduce((p,n)=>p*(1-Math.pow(+n.failureRate||0,(+n.retries||0)+1)),1);
+  return {valid:true,errors:[],warnings:v.warnings,totalCost,totalTokens,sequential:Math.round(sequential*100)/100,
+    makespan:Math.round(makespan*100)/100,criticalPath:crit,slack,levels,level,est,eft,
+    parallelism:makespan?Math.round(sequential/makespan*100)/100:0,successProb,
+    bottleneck:crit.slice().sort((a,b)=>(map.get(b).duration||0)-(map.get(a).duration||0))[0]||null};
+}
+function percentile(sorted,p){if(!sorted.length)return 0;const i=Math.min(sorted.length-1,Math.floor(p/100*sorted.length));return sorted[i];}
+function simulateWorkflow(nodes,opts){
+  opts=opts||{};const runs=Math.max(1,Math.min(20000,opts.runs||500)),rand=mulberry32(opts.seed||42);
+  const a=analyzeWorkflow(nodes);if(!a.valid)return {valid:false,errors:a.errors};
+  const map=new Map(nodes.map(n=>[n.id,n])),order=a.levels.flat();
+  const times=[],critCount={};let successes=0,totalCost=0;
+  for(let r=0;r<runs;r++){
+    const finish={},failed=new Set();let cost=0;
+    for(const id of order){const n=map.get(id),deps=n.dependsOn||[];
+      if(deps.some(d=>failed.has(d))){failed.add(id);finish[id]=Math.max(0,...deps.map(d=>finish[d]||0));continue;}
+      const start=deps.length?Math.max(...deps.map(d=>finish[d])):0;
+      let attempts=0,dur=0,ok=false;
+      while(attempts<=(+n.retries||0)){attempts++;dur+=(+n.duration||0)*(0.7+rand()*0.8);cost+=(+n.cost||0);
+        if(rand()>=(+n.failureRate||0)){ok=true;break;}}
+      finish[id]=start+dur;if(!ok)failed.add(id);}
+    const t=Math.max(0,...Object.values(finish));times.push(t);totalCost+=cost;
+    if(!failed.size)successes++;
+    // which step finished last (rough criticality signal)
+    const last=order.reduce((x,id)=>finish[id]>finish[x]?id:x,order[0]);critCount[last]=(critCount[last]||0)+1;
+  }
+  times.sort((x,y)=>x-y);
+  return {valid:true,runs,successRate:successes/runs,mean:times.reduce((s,x)=>s+x,0)/runs,
+    p50:percentile(times,50),p90:percentile(times,90),p95:percentile(times,95),p99:percentile(times,99),
+    min:times[0],max:times[times.length-1],avgCost:totalCost/runs,lastStepCounts:critCount};
+}
+const SAMPLE_WORKFLOWS={
+ research:{name:'Research agent',nodes:[
+  {id:'plan',name:'Plan queries',type:'agent',duration:8,cost:0.02,tokens:1200,retries:1,failureRate:0.05,dependsOn:[]},
+  {id:'search-web',name:'Search web',type:'tool',duration:14,cost:0.01,tokens:3000,retries:2,failureRate:0.15,dependsOn:['plan']},
+  {id:'search-docs',name:'Search docs',type:'tool',duration:9,cost:0.005,tokens:2000,retries:1,failureRate:0.08,dependsOn:['plan']},
+  {id:'read',name:'Read & extract',type:'agent',duration:20,cost:0.06,tokens:9000,retries:1,failureRate:0.1,dependsOn:['search-web','search-docs']},
+  {id:'draft',name:'Draft answer',type:'agent',duration:16,cost:0.05,tokens:5000,retries:0,failureRate:0.05,dependsOn:['read']},
+  {id:'review',name:'Human review',type:'human',duration:120,cost:0,tokens:0,retries:0,failureRate:0.02,dependsOn:['draft']},
+  {id:'publish',name:'Publish',type:'tool',duration:3,cost:0.001,tokens:200,retries:2,failureRate:0.05,dependsOn:['review']}]},
+ support:{name:'Support triage',nodes:[
+  {id:'classify',name:'Classify ticket',type:'agent',duration:4,cost:0.01,tokens:800,retries:1,failureRate:0.04,dependsOn:[]},
+  {id:'lookup',name:'Lookup account',type:'tool',duration:6,cost:0.002,tokens:500,retries:2,failureRate:0.12,dependsOn:['classify']},
+  {id:'kb',name:'Search knowledge base',type:'tool',duration:7,cost:0.003,tokens:1800,retries:1,failureRate:0.08,dependsOn:['classify']},
+  {id:'reply',name:'Draft reply',type:'agent',duration:10,cost:0.03,tokens:2600,retries:0,failureRate:0.05,dependsOn:['lookup','kb']},
+  {id:'send',name:'Send reply',type:'tool',duration:2,cost:0.001,tokens:100,retries:2,failureRate:0.03,dependsOn:['reply']}]}
+};
+
+/*ENGINE_END*/
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=m=>{ $('live').textContent=m; };
+function download(name,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);say('Copied to clipboard.');}catch(e){say('Copy failed — select the text manually.');}}
+function importFile(input,cb){const f=input.files[0];if(!f)return;f.text().then(cb);input.value='';}
+
+const KEY='agent-workflow-steroid-v1';let nodes=[];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.nodes){nodes=s.nodes;$('wfName').value=s.name||'My agent workflow';}}catch(e){}
+if(!nodes.length)nodes=JSON.parse(JSON.stringify(SAMPLE_WORKFLOWS.research.nodes));
+$('limits').textContent='This is a planning simulator, not an agent runtime: durations, costs and failure rates are your estimates, and the simulation assumes unlimited parallelism and independent failures. It will not run your agents or call any model.';
+function save(){localStorage.setItem(KEY,JSON.stringify({name:$('wfName').value,nodes}));}
+function renderRows(){
+ $('rows').innerHTML=nodes.map((n,i)=>`<tr>
+ <td><input aria-label="Step id" data-i="${i}" data-k="id" value="${esc(n.id)}"></td>
+ <td><input aria-label="Step name" data-i="${i}" data-k="name" value="${esc(n.name)}"></td>
+ <td><select aria-label="Step type" data-i="${i}" data-k="type">${['agent','tool','human','decision'].map(t=>`<option ${t===n.type?'selected':''}>${t}</option>`).join('')}</select></td>
+ <td><input aria-label="Duration seconds" type="number" min="0" data-i="${i}" data-k="duration" value="${n.duration}"></td>
+ <td><input aria-label="Cost dollars" type="number" min="0" step="0.001" data-i="${i}" data-k="cost" value="${n.cost}"></td>
+ <td><input aria-label="Tokens" type="number" min="0" data-i="${i}" data-k="tokens" value="${n.tokens}"></td>
+ <td><input aria-label="Retries" type="number" min="0" max="10" data-i="${i}" data-k="retries" value="${n.retries}"></td>
+ <td><input aria-label="Failure percent" type="number" min="0" max="100" data-i="${i}" data-k="failPct" value="${Math.round((n.failureRate||0)*100)}"></td>
+ <td><input aria-label="Depends on" data-i="${i}" data-k="dependsOn" value="${esc((n.dependsOn||[]).join(', '))}"></td>
+ <td><button class="danger" data-del="${i}" aria-label="Delete step ${esc(n.id)}">✕</button></td></tr>`).join('');
+ document.querySelectorAll('#rows [data-k]').forEach(el=>el.addEventListener('input',()=>{
+   const n=nodes[+el.dataset.i],k=el.dataset.k;
+   if(k==='dependsOn')n.dependsOn=el.value.split(',').map(s=>s.trim()).filter(Boolean);
+   else if(k==='failPct')n.failureRate=Math.min(100,Math.max(0,+el.value||0))/100;
+   else if(['duration','cost','tokens','retries'].includes(k))n[k]=+el.value||0;
+   else n[k]=el.value;
+   save();analyze();}));
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{nodes.splice(+b.dataset.del,1);save();renderRows();analyze();});
+}
+function stat(v,l){return `<div class="stat"><b>${v}</b><span>${l}</span></div>`;}
+function analyze(){
+ const a=analyzeWorkflow(nodes);
+ $('validMsg').innerHTML=a.valid?'<span class="ok">✓ Valid DAG.</span> '+(a.warnings.map(esc).join(' ')||'')
+   :'<span class="err">✗ '+a.errors.map(esc).join('<br>✗ ')+'</span>';
+ if(!a.valid){$('stats').innerHTML='';$('crit').textContent='Fix the errors above to see the schedule.';$('diagram').innerHTML='';$('slackRows').innerHTML='';return a;}
+ $('stats').innerHTML=stat(a.makespan+'s','Parallel makespan')+stat(a.sequential+'s','If run sequentially')
+  +stat(a.parallelism+'×','Parallelism gain')+stat('$'+a.totalCost.toFixed(3),'Cost per run')
+  +stat(a.totalTokens.toLocaleString(),'Tokens per run')+stat(Math.round(a.successProb*1000)/10+'%','Success probability')
+  +stat(esc(a.bottleneck||'—'),'Biggest bottleneck');
+ $('crit').innerHTML=a.criticalPath.map(id=>`<span class="badge">${esc(id)}</span>`).join(' → ')
+   +' <span class="mut">— shorten these steps first; speeding up anything else does not move the finish time.</span>';
+ const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+ $('diagram').innerHTML='<div class="row">'+a.levels.map((lv,i)=>`<div><p class="mut"><b>Level ${i}</b></p>`+
+   lv.map(id=>`<p><span class="badge" style="${a.criticalPath.includes(id)?'background:#fde68a;color:#92400e':''}">${esc(byId[id].name||id)} · ${byId[id].duration}s</span></p>`).join('')+'</div>').join('')+'</div>';
+ $('slackRows').innerHTML=nodes.map(n=>`<tr><td>${esc(n.id)}</td><td>${a.est[n.id]}s</td><td>${a.eft[n.id]}s</td><td>${a.slack[n.id]}s</td><td>${a.criticalPath.includes(n.id)?'<b>Yes</b>':'No'}</td></tr>`).join('');
+ return a;
+}
+$('addBtn').onclick=()=>{let i=nodes.length+1;while(nodes.some(n=>n.id==='step-'+i))i++;
+ nodes.push({id:'step-'+i,name:'New step',type:'agent',duration:10,cost:0.01,tokens:1000,retries:1,failureRate:0.05,dependsOn:nodes.length?[nodes[nodes.length-1].id]:[]});
+ save();renderRows();analyze();};
+$('loadSample').onclick=()=>{const v=$('sample').value;
+ nodes=v==='blank'?[{id:'start',name:'Start',type:'agent',duration:10,cost:0.01,tokens:1000,retries:1,failureRate:0.05,dependsOn:[]}]
+   :JSON.parse(JSON.stringify(SAMPLE_WORKFLOWS[v].nodes));
+ if(v!=='blank')$('wfName').value=SAMPLE_WORKFLOWS[v].name;save();renderRows();analyze();say('Sample loaded.');};
+$('wfName').addEventListener('input',save);
+$('exportBtn').onclick=()=>download('workflow.json',JSON.stringify({name:$('wfName').value,nodes},null,2));
+$('importFile').addEventListener('change',e=>importFile(e.target,t=>{try{const d=JSON.parse(t);
+ nodes=Array.isArray(d)?d:d.nodes;if(d.name)$('wfName').value=d.name;save();renderRows();analyze();say('Workflow imported.');}
+ catch(err){say('Import failed: not valid workflow JSON.');}}));
+$('copyBtn').onclick=()=>{const a=analyze();copyText(`${$('wfName').value}: ${nodes.length} steps, makespan ${a.makespan}s (sequential ${a.sequential}s), $${a.totalCost.toFixed(3)}/run, ${a.totalTokens} tokens, success ${Math.round(a.successProb*100)}%, critical path ${a.criticalPath.join(' -> ')}`);};
+$('simBtn').onclick=()=>{const s=simulateWorkflow(nodes,{runs:+$('runs').value||1000,seed:+$('seed').value||42});
+ if(!s.valid){say('Fix workflow errors first.');return;}
+ const f=x=>Math.round(x*10)/10+'s';
+ $('simStats').innerHTML=stat(Math.round(s.successRate*1000)/10+'%','Runs that succeeded')+stat(f(s.p50),'Median finish (p50)')
+  +stat(f(s.p90),'p90 finish')+stat(f(s.p95),'p95 finish')+stat(f(s.p99),'p99 finish')+stat('$'+s.avgCost.toFixed(3),'Avg cost incl. retries');
+ $('simNote').textContent=`${s.runs} simulated runs (seed ${$('seed').value}). Plan capacity and timeouts around p95, not the median.`;say('Simulation done.');};
+renderRows();analyze();
+
+</script></body></html>

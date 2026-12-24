@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Agent Workflow Steroid">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+<rect width="1280" height="640" fill="url(#g)"/><circle cx="1080" cy="90" r="220" fill="#ffffff" opacity=".14"/><circle cx="120" cy="580" r="180" fill="#ffffff" opacity=".10"/>
+<g stroke="#fff" stroke-width="6" opacity=".9"><line x1="880" y1="180" x2="1010" y2="120"/><line x1="880" y1="180" x2="1010" y2="250"/><line x1="1010" y1="120" x2="1140" y2="185"/><line x1="1010" y1="250" x2="1140" y2="185"/></g><g fill="#fff"><circle cx="880" cy="180" r="34"/><circle cx="1010" cy="120" r="34"/><circle cx="1010" cy="250" r="34"/><circle cx="1140" cy="185" r="34" fill="#fde68a"/></g>
+<text x="80" y="270" font-family="system-ui,sans-serif" font-size="72" font-weight="800" fill="#fff">Agent Workflow Steroid</text>
+<text x="82" y="330" font-family="system-ui,sans-serif" font-size="34" fill="#fff" opacity=".92">DAG planner + Monte-Carlo simulator</text>
+<text x="82" y="410" font-family="system-ui,sans-serif" font-size="26" fill="#fff" opacity=".85">Local-first · Single file · Free</text></svg>
