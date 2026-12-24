@@ -2,6 +2,11 @@
 
 ![Agent Workflow Steroid](assets/hero.svg)
 
+**Know which step blocks your agent workflow — and what it costs when it retries.**
+
+> Proof: DAG validation, critical path, parallel levels and seeded Monte-Carlo cost/success simulation (p50–p99).
+> **Try it: open `index.html`, load the sample workflow, find the bottleneck.**
+
 ## Problem
 
 Agent workflows are usually sketched on a whiteboard and built blind. Nobody knows which steps can run in parallel, which step actually decides the finish time, what a run costs, or how often retries and failures will blow the timeout — until production tells them.
@@ -44,4 +49,3 @@ The tests extract the real engine embedded in `index.html` and verify it directl
 ## Honest limits
 
 This is a planning simulator, not an agent runtime. Durations, costs and failure rates are your estimates; the simulation assumes unlimited parallelism and independent failures with 0.7×–1.5× duration jitter. It does not run agents or call any model API.
-
